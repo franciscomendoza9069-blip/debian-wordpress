@@ -21,18 +21,9 @@ sudoedit /etc/apache2/ports.conf
 
 En este servidor dedicado deja como único contenido `Listen 127.0.0.1:8088`. A continuación abre `sudoedit /etc/apache2/sites-available/taller.conf` y pega el [sitio de ejemplo](../ejemplos/taller.conf). Usaremos enlaces permanentes simples.
 
-## 2. Crear una base vacía y un usuario local
+## 2. Crear la base y el usuario
 
-En Debian genera una contraseña única con `openssl rand -hex 24` y guárdala en tu gestor. Abre MariaDB con `sudo env MYSQL_HISTFILE=/dev/null mariadb`. En el indicador de MariaDB ejecuta este SQL **sustituyendo primero el marcador**. Si la base o el usuario ya existen, detente y revisa el montaje.
-
-```sql
-CREATE DATABASE taller CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'wp_taller'@'localhost' IDENTIFIED BY 'SUSTITUIR_ANTES_DE_EJECUTAR';
-GRANT ALL PRIVILEGES ON taller.* TO 'wp_taller'@'localhost';
-EXIT;
-```
-
-El permiso solo cubre la base del laboratorio. Ejecuta `mariadb -u wp_taller -p taller -e "SELECT DATABASE();"` e introduce la contraseña cuando la pida. Debe devolver `taller`.
+Sigue la [guía de MariaDB](mariadb.md). Antes de continuar comprueba que puedes consultar la base taller con la cuenta wp_taller.
 
 ## 3. Descargar WordPress
 
@@ -42,7 +33,7 @@ Ejecuta cada bloque en Debian. Usa un directorio temporal nuevo y detente si ya 
 trabajo=$(mktemp -d)
 curl -fL https://wordpress.org/latest.tar.gz -o "$trabajo/wp.tar.gz"
 tar -xzf "$trabajo/wp.tar.gz" -C "$trabajo"
-sudo mkdir /srv/taller
+sudo mkdir -p /srv/taller
 sudo cp -R "$trabajo/wordpress" /srv/taller/
 cd /srv/taller/wordpress
 sudo chown -R root:www-data .
@@ -91,5 +82,18 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8088:127.0.0.1:8088 alumno@192.1
 ```
 
 La ventana queda ocupada mientras el túnel está activo. En Windows abre [http://127.0.0.1:8088](http://127.0.0.1:8088), elige el idioma y crea un administrador de WordPress distinto del usuario de MariaDB. Publica una entrada llamada **Prueba de taller** con una imagen. Comprueba que se ve desde otra pestaña. Ctrl+C cierra el túnel.
+
+## 6. Elegir los plugins por función
+
+En mi instalación comprobé siete plugins activos. Para una primera práctica basta WordPress con una entrada y una imagen. Añade solo aquello que necesites y revisa la compatibilidad antes de actualizar.
+
+| Función | Plugin usado | Prueba en el laboratorio |
+| --- | --- | --- |
+| Migrar | All-in-One WP Migration | Comprobar una restauración aislada |
+| Editar | Elementor y Post Type Switcher | Maquetar una página y cambiar el tipo de una entrada ficticia |
+| Formularios y correo | WPForms Lite y WP Mail SMTP | Usar datos ficticios y un buzón de pruebas sin destinatarios reales |
+| Acceso | Limit Login Attempts Reloaded y Two Factor | Revisar los límites y completar el alta personal del segundo factor antes de depender de él |
+
+Un plugin activo puede tener ajustes pendientes. Para listar plugins desde el panel abre **Plugins → Instalados → Activos** y revisa aparte los imprescindibles.
 
 [Anterior](02-acceso.md) · [Siguiente → Migración y copias](04-copias.md)

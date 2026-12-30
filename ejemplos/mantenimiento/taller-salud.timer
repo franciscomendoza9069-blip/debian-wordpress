@@ -1,0 +1,11 @@
+[Unit]
+Description=Ejecuta la comprobación de la demo cada cinco minutos
+
+[Timer]
+OnActiveSec=30s
+OnUnitActiveSec=5min
+AccuracySec=10s
+Unit=taller-salud.service
+
+[Install]
+WantedBy=timers.target

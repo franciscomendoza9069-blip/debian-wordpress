@@ -1,0 +1,35 @@
+name: taller-aula
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_db
+    secrets:
+      - admin_db
+    volumes:
+      - base:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  aula:
+    image: moodlehq/moodle-php-apache:8.4
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8089:80"
+    volumes:
+      - ./moodle:/var/www/html:ro
+      - cursos:/var/www/moodledata
+    restart: unless-stopped
+
+secrets:
+  admin_db:
+    file: ./admin_db.txt
+volumes:
+  base:
+  cursos:

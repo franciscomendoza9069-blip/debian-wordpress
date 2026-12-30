@@ -1,60 +1,75 @@
-# De PC viejo a servidor casero con Debian
+# HomeLab Debian — De un PC viejo a un servidor multifunción
 
-Preparé un USB con Rufus, instalé Debian en un PC que ya tenía y lo conecté al router por cable. Ahora puedo administrar ese ordenador desde Windows, guardar archivos en casa y probar cambios en una copia de WordPress mientras la web pública sigue en su alojamiento.
+Quería probar cambios en una web de WordPress sin afectar a sus visitantes. Preparé un USB con Rufus, instalé Debian en un PC antiguo y lo conecté por Ethernet. La primera migración acabó con una pantalla en blanco. Había copiado la base de datos, pero me faltaban el tema, las imágenes y los plugins.
 
-Esta guía te lleva desde el primer arranque hasta una prueba de restauración. Puedes parar después del paso 2 si solo quieres un servidor de archivos.
+Ese problema fue el punto de partida. Hoy administro el equipo desde Windows, guardo archivos, alojo aplicaciones y mantengo un aula Moodle y un asistente en contenedores. En este repositorio explico cómo funciona cada pieza y cómo montar un laboratorio propio por etapas.
 
-**[Empezar por el USB](guias/01-debian.md)** · [Rellenar mi ficha](ejemplos/ficha.md) · [Resolver problemas](guias/incidencias.md)
+**[Montar el servidor](guias/01-debian.md)** · **[Ver cómo resolví tres incidencias](guias/casos.md)** · **[Consultar los ejemplos](ejemplos/)**
 
-## Así funciona mi montaje
+## Qué aprendí administrando el servidor
+
+| Reto | Decisión técnica | Cómo lo compruebo |
+| --- | --- | --- |
+| Administrar Debian fuera de casa | Combinar Tailscale con OpenSSH y distinguir un fallo de red de un bloqueo de acceso | [Conexión desde Windows y diagnóstico](guias/casos.md) |
+| Mantener una copia de WordPress | Separar los datos de MariaDB de los archivos del sitio | [Restaurar una entrada con su imagen](guias/04-copias.md) |
+| Ejecutar varias aplicaciones en un PC | Combinar servicios de systemd y contenedores con datos persistentes | [Aula con Moodle y PostgreSQL](guias/moodle.md) |
+| Gestionar el acceso web | Distinguir el certificado del sitio, el conector de Cloudflare y los permisos del visitante | [Comprobar cada capa](guias/cloudflare.md) |
+| Mantener el equipo | Programar tareas, revisar el último resultado y conservar copias independientes | [Servicio, temporizador y registros](guias/automatizacion.md) |
+
+## Arquitectura
+
+Diagrama funcional del laboratorio. Agrupa los servicios por función y omite dominios, direcciones y rutas privadas. Las conexiones de Cloudflare se muestran sin atribuirles destinos que no he verificado.
 
 ```mermaid
-flowchart TB
-    PC["Mi ordenador Windows"]
-    PC -->|En casa| LAN["Router · red local"]
-    PC -->|Fuera de casa| TS["Red privada Tailscale"]
-    subgraph HOME["PC reutilizado · Debian"]
-      SSH["SSH · administración"]
-      FB["File Browser · gestión web"]
-      FILES[("Archivos personales")]
-      WEB["Apache + PHP"]
-      WP["WordPress de pruebas"]
-      DB[("MariaDB")]
-      CONTENT["Imágenes, temas y plugins"]
-      SSH -->|SFTP en la guía| FILES
-      FB --> FILES
-      WEB --> WP
-      WP --> DB
-      WP --> CONTENT
-    end
-    LAN --> SSH
-    TS --> SSH
-    LAN --> FB
-    SSH -->|Túnel en la guía| WEB
-    PROD["WordPress en hosting externo"] -.->|Copia puntual .wpress| WP
+flowchart LR
+    W["Windows"] -->|"LAN o Tailscale"| S["SSH y SFTP"]
+    S --> H["PC con Debian"]
+    H --> F["File Browser"] --> D[("Archivos")]
+    H --> A["Apache y PHP"] --> WP["WordPress"]
+    WP --> M[("MariaDB")]
+    WP --> P[("Temas y medios")]
+    H --> C["Docker"]
+    C --> MO["Moodle"]
+    MO --> PG[("PostgreSQL")]
+    MO --> MD[("moodledata")]
+    C --> O["OpenClaw"]
+    H --> U["systemd"]
+    U --> AP["Aplicaciones propias"]
+    U --> T["Salud y copias"]
+    U --> CERT["Certbot y actualizaciones"]
+    H --> SEC["nftables y Fail2ban"]
+    H --> TUN["cloudflared"] -->|"Salida"| CF["Cloudflare"]
+    classDef data fill:#ddf4ff,color:#123752,stroke:#218bff
+    classDef base fill:#065f46,color:#fff,stroke:#064e3b
+    class D,M,P,PG,MD data
+    class H base
 ```
 
-La copia de WordPress es independiente. Si cambias el tema en el laboratorio, la web pública conserva el suyo. En mi equipo usé File Browser. Para reproducir el montaje hoy propongo transferir archivos por SFTP y abrir la web a través de SSH. Así puedes practicar sin publicar la web ni el gestor de archivos en Internet.
+El inventario del equipo confirmó servicios de sistema y tres contenedores en ejecución. Comprobé los conectores con métricas y consulté los plugins activos de WordPress. Una aplicación en marcha todavía necesita su propia prueba funcional. Las guías siguientes proponen pruebas reproducibles con datos ficticios.
 
-## Monta el tuyo
+## Elige tu recorrido
 
-| Paso | Qué vas a hacer | Cómo sabrás que funciona |
-| --- | --- | --- |
-| [1 · Preparar Debian](guias/01-debian.md) | Crear el USB, instalar Debian y reservar una IP | Entras desde PowerShell y ves el nombre del servidor |
-| [2 · Archivos y acceso remoto](guias/02-acceso.md) | Transferir archivos, configurar Tailscale y limitar los accesos | Recuperas un archivo y coinciden sus huellas |
-| [3 · Laboratorio web](guias/03-wordpress.md) | Configurar Apache, PHP, MariaDB y WordPress | Abres una entrada con una imagen por el túnel |
-| [4 · Migración y copias](guias/04-copias.md) | Importar una web y ensayar la recuperación | Otra instalación muestra la misma entrada e imagen |
+| Objetivo | Guías independientes |
+| --- | --- |
+| **Preparar el PC** | [USB con Rufus y Debian](guias/01-debian.md) → [SSH](guias/ssh.md) → [SFTP](guias/02-acceso.md) |
+| **Administrar a distancia** | [Tailscale](guias/tailscale.md) · [File Browser](guias/archivos.md) · [Fail2ban](guias/fail2ban.md) · [nftables](guias/nftables.md) |
+| **Montar una web local** | [Apache](guias/apache.md) → [PHP](guias/php.md) → [MariaDB](guias/mariadb.md) → [WordPress y plugins](guias/03-wordpress.md) |
+| **Entender la publicación web** | [Proxy inverso](guias/proxy.md) · [HTTPS y Certbot](guias/certbot.md) · [Cloudflare Tunnel y Access](guias/cloudflare.md) |
+| **Desplegar aplicaciones** | [Docker y Compose](guias/docker.md) · [PostgreSQL](guias/postgresql.md) → [Moodle](guias/moodle.md) · [OpenClaw](guias/openclaw.md) |
+| **Operar el servidor** | [Aplicaciones con systemd](guias/aplicaciones.md) · [Comprobaciones programadas](guias/automatizacion.md) · [Actualizaciones](guias/actualizaciones.md) · [Copias y recuperación](guias/04-copias.md) |
 
-## Cómo aprovechar la plantilla
+## Cómo usar esta plantilla
 
-1. Arriba, pulsa **Use this template → Create a new repository**. Elige un nombre y marca **Private** si vas a tomar notas personales. También puedes leer todo desde aquí.
-2. Guarda tus decisiones en la [ficha del montaje](ejemplos/ficha.md). Usa un gestor de contraseñas para los secretos.
-3. Sigue las guías en orden. Cada bloque indica en qué equipo se ejecuta. Los ejemplos se copian al servidor cuando se necesitan.
+1. Pulsa **Use this template → Create a new repository**. Elige un repositorio privado si guardarás tus notas allí. También puedes seguir las guías desde esta página.
+2. Completa la [ficha de tu equipo](ejemplos/ficha.md) sin contraseñas. Para descargar los ejemplos en Debian, instala Git y clona el repositorio. Usa la URL de tu copia si ya la has creado.
 
-Crear el repositorio solo copia los archivos. El sistema se instala en tu PC con el USB. Los comandos presuponen una **instalación limpia de Debian 13 de 64 bits** y una red doméstica de confianza. Si ya tienes servicios o datos, ensaya primero en otro equipo.
+```bash
+sudo apt install git
+git clone https://github.com/franciscomendoza9069-blip/debian-wordpress.git "$HOME/homelab"
+cd "$HOME/homelab"
+```
 
-## Lo que aprendí migrando la web
+3. Empieza en un equipo de pruebas con Debian 13. El recorrido básico conserva todos los pasos en las guías 01 a 04. Los demás módulos son opcionales. Ejecuta las órdenes en Debian salvo cuando se indique Windows, SQL u otro entorno.
+4. Prueba un servicio antes de añadir otro. Guarda copias, ficheros de entorno y credenciales fuera del repositorio. Los ejemplos se han adaptado para el laboratorio y no contienen la configuración privada del equipo.
 
-La primera vez importé el SQL y me encontré con una pantalla en blanco. La base de datos contenía las entradas y la configuración, pero faltaban los plugins, el tema y las imágenes de `wp-content`. Lo resolví con una exportación completa de All-in-One WP Migration. De ahí sale la prueba final de esta guía: abrir una entrada con su imagen después de restaurar.
-
-En [incidencias y diagnóstico](guias/incidencias.md) cuento también qué hice cuando faltaba una extensión de PHP y cómo comprobé tres copias con el [verificador de CRC](verify-ai1wm-crc.js).
+**Alcance de las pruebas.** Las comprobaciones del equipo real son independientes de las plantillas. El despliegue completo de los ejemplos en una instalación limpia queda por validar. [Lista de comprobación](guias/validacion.md) · [Diagnóstico y verificador de copias](guias/incidencias.md)

@@ -1,0 +1,12 @@
+[Unit]
+Description=Comprueba la página de estado de la demo
+After=taller@9100.service
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+ExecStart=/usr/bin/curl --noproxy * --fail --silent --show-error --max-time 5 http://127.0.0.1:9100/salud.txt
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
