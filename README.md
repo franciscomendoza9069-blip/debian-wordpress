@@ -1,29 +1,60 @@
-# WordPress en Debian · Diagnóstico y copias de seguridad
+# De PC viejo a servidor casero con Debian
 
-Este proyecto recoge dos tareas de administración de mi servidor Debian que documenté al preparar un cambio de ordenador. El servidor seguía en su propio equipo. El traslado afectaba al cliente desde el que lo administraba.
+Preparé un USB con Rufus, instalé Debian en un PC que ya tenía y lo conecté al router por cable. Ahora puedo administrar ese ordenador desde Windows, guardar archivos en casa y probar cambios en una copia de WordPress mientras la web pública sigue en su alojamiento.
 
-## Recuperar la web tras un error de mysqli
+Esta guía te lleva desde el primer arranque hasta una prueba de restauración. Puedes parar después del paso 2 si solo quieres un servidor de archivos.
 
-WordPress indicaba que faltaba la extensión de MySQL. Recuperé la web tras instalar o activar las extensiones de MySQL para PHP 8.4 y reiniciar Apache. Quedó sin determinar qué provocó la ausencia del módulo.
+**[Empezar por el USB](guias/01-debian.md)** · [Rellenar mi ficha](ejemplos/ficha.md) · [Resolver problemas](guias/incidencias.md)
 
-Si se repite, mi primera comprobación será identificar la versión de PHP y las extensiones que carga Apache. La consola puede usar otra configuración. Después de corregir el módulo, comprobaré la portada y el acceso al panel.
+## Así funciona mi montaje
 
-## Comprobar una exportación de All-in-One WP Migration
+```mermaid
+flowchart TB
+    PC["Mi ordenador Windows"]
+    PC -->|En casa| LAN["Router · red local"]
+    PC -->|Fuera de casa| TS["Red privada Tailscale"]
+    subgraph HOME["PC reutilizado · Debian"]
+      SSH["SSH · administración"]
+      FB["File Browser · gestión web"]
+      FILES[("Archivos personales")]
+      WEB["Apache + PHP"]
+      WP["WordPress de pruebas"]
+      DB[("MariaDB")]
+      CONTENT["Imágenes, temas y plugins"]
+      SSH -->|SFTP en la guía| FILES
+      FB --> FILES
+      WEB --> WP
+      WP --> DB
+      WP --> CONTENT
+    end
+    LAN --> SSH
+    TS --> SSH
+    LAN --> FB
+    SSH -->|Túnel en la guía| WEB
+    PROD["WordPress en hosting externo"] -.->|Copia puntual .wpress| WP
+```
 
-Con Node.js y sin dependencias externas, ejecuta sobre una copia local de confianza:
+La copia de WordPress es independiente. Si cambias el tema en el laboratorio, la web pública conserva el suyo. En mi equipo usé File Browser. Para reproducir el montaje hoy propongo transferir archivos por SFTP y abrir la web a través de SSH. Así puedes practicar sin publicar la web ni el gestor de archivos en Internet.
 
-~~~sh
-node verify-ai1wm-crc.js "copia.wpress"
-~~~
+## Monta el tuyo
 
-El script lee el archivo completo en memoria y compara el tamaño y el CRC32 del contenido con los valores del registro final. También comprueba el CRC32 de cada entrada. Está pensado para el formato con cabeceras de 4377 bytes y CRC incluido. El informe JSON puede contener rutas privadas.
+| Paso | Qué vas a hacer | Cómo sabrás que funciona |
+| --- | --- | --- |
+| [1 · Preparar Debian](guias/01-debian.md) | Crear el USB, instalar Debian y reservar una IP | Entras desde PowerShell y ves el nombre del servidor |
+| [2 · Archivos y acceso remoto](guias/02-acceso.md) | Transferir archivos, configurar Tailscale y limitar los accesos | Recuperas un archivo y coinciden sus huellas |
+| [3 · Laboratorio web](guias/03-wordpress.md) | Configurar Apache, PHP, MariaDB y WordPress | Abres una entrada con una imagen por el túnel |
+| [4 · Migración y copias](guias/04-copias.md) | Importar una web y ensayar la recuperación | Otra instalación muestra la misma entrada e imagen |
 
-| Entradas analizadas | Tamaño y CRC global coinciden | Entradas con discrepancias |
-| ---: | :---: | ---: |
-| 16 139 | Sí | 0 |
-| 15 463 | No | 2 |
-| 6 | Sí | 0 |
+## Cómo aprovechar la plantilla
 
-Para interpretar el resultado, revisa que archiveCrcOk sea true y fileCrcErrors esté vacío. Un archivo pequeño puede pasar ambas comprobaciones aunque falte parte del sitio. Antes de depender de una copia, prueba la restauración en un entorno aislado y revisa páginas, imágenes y acceso al panel.
+1. Arriba, pulsa **Use this template → Create a new repository**. Elige un nombre y marca **Private** si vas a tomar notas personales. También puedes leer todo desde aquí.
+2. Guarda tus decisiones en la [ficha del montaje](ejemplos/ficha.md). Usa un gestor de contraseñas para los secretos.
+3. Sigue las guías en orden. Cada bloque indica en qué equipo se ejecuta. Los ejemplos se copian al servidor cuando se necesitan.
 
-Las exportaciones, credenciales y configuraciones de producción quedan fuera del repositorio.
+Crear el repositorio solo copia los archivos. El sistema se instala en tu PC con el USB. Los comandos presuponen una **instalación limpia de Debian 13 de 64 bits** y una red doméstica de confianza. Si ya tienes servicios o datos, ensaya primero en otro equipo.
+
+## Lo que aprendí migrando la web
+
+La primera vez importé el SQL y me encontré con una pantalla en blanco. La base de datos contenía las entradas y la configuración, pero faltaban los plugins, el tema y las imágenes de `wp-content`. Lo resolví con una exportación completa de All-in-One WP Migration. De ahí sale la prueba final de esta guía: abrir una entrada con su imagen después de restaurar.
+
+En [incidencias y diagnóstico](guias/incidencias.md) cuento también qué hice cuando faltaba una extensión de PHP y cómo comprobé tres copias con el [verificador de CRC](verify-ai1wm-crc.js).

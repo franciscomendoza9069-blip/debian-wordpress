@@ -1,4 +1,16 @@
+# Solo se incluyen los archivos del proyecto. Añade nuevas rutas de forma explícita.
 *
 !.gitignore
 !README.md
 !verify-ai1wm-crc.js
+!/guias/
+!/guias/01-debian.md
+!/guias/02-acceso.md
+!/guias/03-wordpress.md
+!/guias/04-copias.md
+!/guias/incidencias.md
+!/ejemplos/
+!/ejemplos/ficha.md
+!/ejemplos/taller.conf
+!/ejemplos/taller.nft
+!/ejemplos/sshd.local
